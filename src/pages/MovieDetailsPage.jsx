@@ -26,7 +26,7 @@ function normalizeTmdbMovie(tmdbMovie) {
   };
 }
 
-export default function MovieDetailsPage({ currentUser, onSignOut }) {
+export default function MovieDetailsPage() {
   const { id } = useParams();
   const [movie, setMovie] = useState(null);
   const [videoUrl, setVideoUrl] = useState("");
@@ -206,8 +206,6 @@ export default function MovieDetailsPage({ currentUser, onSignOut }) {
         <nav className="nav-links">
           <Link to="/">Home</Link>
           <Link to="/movies">Movies</Link>
-          {currentUser ? <Link to="/admin">Dashboard</Link> : <Link to="/admin/login">Admin Login</Link>}
-          {currentUser ? <button className="secondary-button slim" type="button" onClick={onSignOut}>Sign Out</button> : null}
         </nav>
       </header>
 
@@ -234,16 +232,10 @@ export default function MovieDetailsPage({ currentUser, onSignOut }) {
           <p>{movie.overview || "No overview available."}</p>
 
           <div className="hero-actions">
-            <button className="primary-button" type="button" onClick={() => setShowVideo((current) => !current)}>
-              {showVideo ? "Hide Player" : "Watch Trailer / Video"}
-            </button>
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={handleOpenApprovedSource}
-              disabled={!movie.downloadUrl}
-            >
-              {movie.downloadUrl ? `Open Approved Source${movie.sourceLabel ? ` (${movie.sourceLabel})` : ""}` : "Approved Source Unavailable"}
+            <Link className="primary-button" to={`/watch/${movie.id}`}>Watch Now</Link>
+            <Link className="secondary-button" to={`/download/${movie.id}`}>Download</Link>
+            <button className="secondary-button" type="button" onClick={handleOpenApprovedSource} disabled={!movie.downloadUrl}>
+              {movie.downloadUrl ? `Open Approved Source${movie.sourceLabel ? ` (${movie.sourceLabel})` : ""}` : "Download unavailable"}
             </button>
             <button className="secondary-button" type="button" onClick={handleShare}>
               Share

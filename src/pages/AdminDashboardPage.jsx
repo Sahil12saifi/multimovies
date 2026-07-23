@@ -21,6 +21,8 @@ const categoryOptions = [
   "Documentary"
 ];
 
+const PAGE_SIZE = 8;
+
 const blankForm = {
   title: "",
   overview: "",
@@ -28,13 +30,20 @@ const blankForm = {
   vote_average: "",
   posterUrl: "",
   videoUrl: "",
+  trailerUrl: "",
+  streamingUrl: "",
   downloadUrl: "",
+  downloadOptions: "",
+  screenshots: "",
+  fileSize: "",
+  language: "English",
   sourceLabel: "",
   rightsStatus: "rights-cleared",
   category: "Hollywood",
   featured: false,
   trending: false,
-  latest: false
+  latest: false,
+  published: true
 };
 
 export default function AdminDashboardPage({ currentUser, onSignOut }) {
@@ -49,6 +58,7 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
   const [bulkCategory, setBulkCategory] = useState("Hollywood");
   const [issues, setIssues] = useState({ duplicates: [], brokenPoster: [], brokenVideo: [] });
   const [importing, setImporting] = useState(false);
+  const [page, setPage] = useState(1);
   const fileInputRef = useRef(null);
 
   const adminEmail = currentUser?.email || "";
@@ -95,12 +105,19 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
   const filteredMovies = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) {
-      return movies;
-    }
+    const result = !query
+      ? movies
+      : movies.filter((movie) => `${movie.title || ""} ${movie.category || ""} ${movie.overview || ""}`.toLowerCase().includes(query));
 
-    return movies.filter((movie) => `${movie.title || ""} ${movie.category || ""} ${movie.overview || ""}`.toLowerCase().includes(query));
+    return [...result].sort((a, b) => Number(b.createdAt?.seconds || 0) - Number(a.createdAt?.seconds || 0));
   }, [movies, search]);
+
+  const paginatedMovies = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredMovies.slice(start, start + PAGE_SIZE);
+  }, [filteredMovies, page]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredMovies.length / PAGE_SIZE));
 
   const stats = useMemo(() => {
     const featured = movies.filter((movie) => movie.featured).length;
@@ -129,6 +146,21 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
         return;
       }
 
+      const downloadOptions = (form.downloadOptions || "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [quality, server, size, language, url] = line.split("|").map((part) => part.trim());
+          return { quality: quality || "Default", server: server || "Server", size: size || "Unknown", language: language || "N/A", url: url || "" };
+        })
+        .filter((item) => item.url);
+
+      const screenshots = (form.screenshots || "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
       await saveMovie(
         {
           ...form,
@@ -138,13 +170,20 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
           vote_average: Number(form.vote_average || 0),
           posterUrl: form.posterUrl.trim(),
           videoUrl: form.videoUrl.trim(),
+          trailerUrl: form.trailerUrl.trim(),
+          streamingUrl: form.streamingUrl.trim(),
           downloadUrl: form.downloadUrl.trim(),
+          downloadOptions: downloadOptions.length > 0 ? downloadOptions : (form.downloadUrl.trim() ? [{ quality: "Default", server: "Direct", size: form.fileSize || "Unknown", language: form.language || "N/A", url: form.downloadUrl.trim() }] : []),
+          screenshots,
+          fileSize: form.fileSize.trim(),
+          language: form.language.trim() || "English",
           sourceLabel: form.sourceLabel.trim(),
           rightsStatus: form.rightsStatus || "rights-cleared",
           category: form.category || "General",
           featured: Boolean(form.featured),
           trending: Boolean(form.trending),
           latest: Boolean(form.latest),
+          published: Boolean(form.published !== false),
           updatedBy: adminEmail
         },
         editingId || null
@@ -175,13 +214,20 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
       vote_average: String(movie.vote_average || ""),
       posterUrl: movie.posterUrl || "",
       videoUrl: movie.videoUrl || "",
+      trailerUrl: movie.trailerUrl || "",
+      streamingUrl: movie.streamingUrl || "",
       downloadUrl: movie.downloadUrl || "",
+      downloadOptions: Array.isArray(movie.downloadOptions) ? movie.downloadOptions.map((item) => `${item.quality || "Default"}|${item.server || "Server"}|${item.size || "Unknown"}|${item.language || "N/A"}|${item.url || ""}`).join("\n") : "",
+      screenshots: Array.isArray(movie.screenshots) ? movie.screenshots.join("\n") : "",
+      fileSize: movie.fileSize || "",
+      language: movie.language || "English",
       sourceLabel: movie.sourceLabel || "",
       rightsStatus: movie.rightsStatus || "rights-cleared",
       category: movie.category || "Hollywood",
       featured: Boolean(movie.featured),
       trending: Boolean(movie.trending),
-      latest: Boolean(movie.latest)
+      latest: Boolean(movie.latest),
+      published: Boolean(movie.published !== false)
     });
     setFeedback("Editing selected movie.");
   };
@@ -386,8 +432,18 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
               </label>
 
               <label>
-                Official Video URL / Trailer
+                Main Video URL / Direct Stream
                 <input name="videoUrl" value={form.videoUrl} onChange={handleChange} placeholder="https://example.com/video.mp4 or YouTube embed URL" />
+              </label>
+
+              <label>
+                Trailer URL
+                <input name="trailerUrl" value={form.trailerUrl} onChange={handleChange} placeholder="https://www.youtube.com/embed/..." />
+              </label>
+
+              <label>
+                Streaming URL
+                <input name="streamingUrl" value={form.streamingUrl} onChange={handleChange} placeholder="https://example.com/live-stream.mp4" />
               </label>
 
               <div className="split-fields">
@@ -411,10 +467,33 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
                 <input name="downloadUrl" value={form.downloadUrl} onChange={handleChange} placeholder="https://example.com/approved-link" />
               </label>
 
+              <label>
+                Download Options (one per line)
+                <textarea name="downloadOptions" value={form.downloadOptions} onChange={handleChange} rows="4" placeholder="480p|Server 1|350MB|English|https://example.com/file.mp4" />
+              </label>
+
+              <div className="split-fields">
+                <label>
+                  File Size
+                  <input name="fileSize" value={form.fileSize} onChange={handleChange} placeholder="350MB" />
+                </label>
+
+                <label>
+                  Language
+                  <input name="language" value={form.language} onChange={handleChange} placeholder="English" />
+                </label>
+              </div>
+
+              <label>
+                Screenshots (one per line)
+                <textarea name="screenshots" value={form.screenshots} onChange={handleChange} rows="3" placeholder="https://example.com/screen-1.jpg" />
+              </label>
+
               <div className="toggle-grid">
                 <label><input type="checkbox" name="featured" checked={form.featured} onChange={handleChange} /> Featured</label>
                 <label><input type="checkbox" name="trending" checked={form.trending} onChange={handleChange} /> Trending</label>
                 <label><input type="checkbox" name="latest" checked={form.latest} onChange={handleChange} /> Latest</label>
+                <label><input type="checkbox" name="published" checked={form.published} onChange={handleChange} /> Publish</label>
               </div>
 
               <div className="hero-actions">
@@ -474,27 +553,36 @@ export default function AdminDashboardPage({ currentUser, onSignOut }) {
             ) : filteredMovies.length === 0 ? (
               <div className="status-banner">No movies saved yet in Firestore.</div>
             ) : (
-              <div className="movie-grid compact-grid">
-                {filteredMovies.map((movie) => (
-                  <div className="card" key={movie.id}>
-                    <label className="selection-label">
-                      <input type="checkbox" checked={selectedIds.includes(movie.id)} onChange={() => toggleMovieSelection(movie.id)} />
-                      Select
-                    </label>
-                    <img src={movie.posterUrl || "https://via.placeholder.com/500x750?text=No+Image"} alt={movie.title} />
-                    <div className="card-info">
-                      <h3>{movie.title}</h3>
-                      <p>⭐ {Number(movie.vote_average || 0).toFixed(1)}</p>
-                      <p>📅 {movie.release_date || "N/A"}</p>
-                      <p>🎭 {movie.category || "General"}</p>
-                      <div className="hero-actions">
-                        <button className="primary-button slim" type="button" onClick={() => startEdit(movie)}>Edit Movie</button>
-                        <button className="secondary-button slim" type="button" onClick={() => removeMovie(movie.id)}>Delete Movie</button>
+              <>
+                <div className="movie-grid compact-grid">
+                  {paginatedMovies.map((movie) => (
+                    <div className="card" key={movie.id}>
+                      <label className="selection-label">
+                        <input type="checkbox" checked={selectedIds.includes(movie.id)} onChange={() => toggleMovieSelection(movie.id)} />
+                        Select
+                      </label>
+                      <img src={movie.posterUrl || "https://via.placeholder.com/500x750?text=No+Image"} alt={movie.title} />
+                      <div className="card-info">
+                        <h3>{movie.title}</h3>
+                        <p>⭐ {Number(movie.vote_average || 0).toFixed(1)}</p>
+                        <p>📅 {movie.release_date || "N/A"}</p>
+                        <p>🎭 {movie.category || "General"}</p>
+                        <p>{movie.published === false ? "Draft" : "Published"}</p>
+                        <div className="hero-actions">
+                          <button className="primary-button slim" type="button" onClick={() => startEdit(movie)}>Edit Movie</button>
+                          <button className="secondary-button slim" type="button" onClick={() => removeMovie(movie.id)}>Delete Movie</button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+
+                <div className="page-controls">
+                  <button className="secondary-button slim" type="button" disabled={page === 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</button>
+                  <span>Page {page} of {pageCount}</span>
+                  <button className="secondary-button slim" type="button" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))}>Next</button>
+                </div>
+              </>
             )}
           </div>
         </div>

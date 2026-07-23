@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./firebase";
@@ -12,6 +12,9 @@ const Footer = lazy(() => import("./components/Footer.jsx"));
 const InfoPage = lazy(() => import("./components/InfoPage.jsx"));
 const BackToTopButton = lazy(() => import("./components/BackToTopButton.jsx"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage.jsx"));
+const WatchPage = lazy(() => import("./pages/WatchPage.jsx"));
+const DownloadPage = lazy(() => import("./pages/DownloadPage.jsx"));
+const ContinuePage = lazy(() => import("./pages/ContinuePage.jsx"));
 
 const routeMeta = {
   "/": {
@@ -66,28 +69,49 @@ const routeMeta = {
     title: "DMCA Policy | MultiMovies",
     description: "Understand the DMCA policy and reporting process for the MultiMovies site."
   },
-  "/admin/login": {
-    title: "Admin Login | MultiMovies",
-    description: "Secure Firebase authentication for authorized administrators."
-  },
   "/admin": {
     title: "Admin Dashboard | MultiMovies",
     description: "Manage the movie catalog using the protected admin dashboard."
   }
 };
 
-function ProtectedAdminRoute({ user, children }) {
-  if (!user) {
-    return <Navigate to="/admin/login" replace />;
+function AccessDeniedView() {
+  return (
+    <div className="admin-page-shell">
+      <div className="admin-auth-card">
+        <h1>Access Denied</h1>
+        <p className="muted-text">You are not authorized to access this area.</p>
+      </div>
+    </div>
+  );
+}
+
+function AdminRoute({ user, onSignOut }) {
+  const [accessDenied, setAccessDenied] = useState(false);
+  const adminEmail = (import.meta.env.VITE_ADMIN_EMAIL || "").trim().toLowerCase();
+  const userEmail = (user?.email || "").trim().toLowerCase();
+  const isAdmin = Boolean(user && userEmail === adminEmail);
+
+  useEffect(() => {
+    if (user && userEmail !== adminEmail) {
+      setAccessDenied(true);
+      signOut(auth);
+    }
+  }, [user, userEmail, adminEmail]);
+
+  if (accessDenied) {
+    return <AccessDeniedView />;
   }
 
-  const isAdmin = (user.email || "").toLowerCase() === (import.meta.env.VITE_ADMIN_EMAIL || "").toLowerCase();
+  if (!user) {
+    return <AdminLoginPage onAccessDenied={() => setAccessDenied(true)} />;
+  }
 
   if (!isAdmin) {
-    return <Navigate to="/admin/login" replace />;
+    return <AccessDeniedView />;
   }
 
-  return children;
+  return <AdminDashboardPage currentUser={user} onSignOut={onSignOut} />;
 }
 
 export default function App() {
@@ -101,7 +125,7 @@ export default function App() {
       setAuthReady(true);
     });
 
-    return () => unsubscribe;
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -148,14 +172,17 @@ export default function App() {
     <>
       <Suspense fallback={<div className="app-loading">Loading movie portal...</div>}>
         <Routes>
-          <Route path="/" element={<HomePage currentUser={currentUser} onSignOut={handleSignOut} />} />
-          <Route path="/movies" element={<CatalogPage title="Movies" filterKey="all" currentUser={currentUser} onSignOut={handleSignOut} />} />
-          <Route path="/latest" element={<CatalogPage title="Latest" filterKey="latest" currentUser={currentUser} onSignOut={handleSignOut} />} />
-          <Route path="/trending" element={<CatalogPage title="Trending" filterKey="trending" currentUser={currentUser} onSignOut={handleSignOut} />} />
-          <Route path="/top-rated" element={<CatalogPage title="Top Rated" filterKey="top-rated" currentUser={currentUser} onSignOut={handleSignOut} />} />
-          <Route path="/categories" element={<CatalogPage title="Categories" filterKey="all" currentUser={currentUser} onSignOut={handleSignOut} />} />
-          <Route path="/search" element={<CatalogPage title="Search Results" filterKey="all" currentUser={currentUser} onSignOut={handleSignOut} />} />
-          <Route path="/movie/:id" element={<MovieDetailsPage currentUser={currentUser} onSignOut={handleSignOut} />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/movies" element={<CatalogPage title="Movies" filterKey="all" />} />
+          <Route path="/latest" element={<CatalogPage title="Latest" filterKey="latest" />} />
+          <Route path="/trending" element={<CatalogPage title="Trending" filterKey="trending" />} />
+          <Route path="/top-rated" element={<CatalogPage title="Top Rated" filterKey="top-rated" />} />
+          <Route path="/categories" element={<CatalogPage title="Categories" filterKey="all" />} />
+          <Route path="/search" element={<CatalogPage title="Search Results" filterKey="all" />} />
+          <Route path="/movie/:id" element={<MovieDetailsPage />} />
+          <Route path="/watch/:id" element={<WatchPage />} />
+          <Route path="/download/:id" element={<DownloadPage />} />
+          <Route path="/continue/:id" element={<ContinuePage />} />
           <Route path="/about" element={<InfoPage title="About Us" intro="Welcome to MultiMovies, your premium destination for Netflix-style streaming discovery." bodyLines={["We focus on modern browsing, responsive design, and a clean Firestore-first content workflow.", "This project keeps authentication secure while allowing public users to explore movie pages and admins to manage the catalog."]} />} />
           <Route path="/contact" element={<InfoPage title="Contact Us" intro="Reach out to the team for support, content updates, or partnership requests." bodyLines={["Email: support@multimovies.example", "Response time: within 24 hours."]} />} />
           <Route path="/privacy-policy" element={<InfoPage title="Privacy Policy" intro="We respect privacy and protect account and browsing information." bodyLines={["Only necessary authentication details are used for admin access.", "Movie content is stored in Firebase Firestore and available publicly on the front end."]} />} />
@@ -163,14 +190,9 @@ export default function App() {
           <Route path="/dmca" element={<InfoPage title="DMCA Policy" intro="If you believe a copyright issue exists, please contact our enforcement team." bodyLines={["Provide proof of ownership and the affected content URL.", "We review and address takedown requests promptly."]} />} />
           <Route path="/disclaimer" element={<InfoPage title="Disclaimer" intro="This site is a movie discovery portal and informational showcase." bodyLines={["Some movie metadata and media links may be updated by the admin dashboard at any time.", "Users are responsible for complying with their local laws and the rights of the original content creators."]} />} />
           <Route path="/404" element={<NotFoundPage />} />
-          <Route path="/admin/login" element={<AdminLoginPage currentUser={currentUser} />} />
           <Route
             path="/admin"
-            element={
-              <ProtectedAdminRoute user={currentUser}>
-                <AdminDashboardPage currentUser={currentUser} onSignOut={handleSignOut} />
-              </ProtectedAdminRoute>
-            }
+            element={<AdminRoute user={currentUser} onSignOut={handleSignOut} />}
           />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

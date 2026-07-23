@@ -47,6 +47,7 @@ function normalizeMovieRecord(document) {
     featured: Boolean(data.featured),
     trending: Boolean(data.trending),
     latest: Boolean(data.latest),
+    published: Boolean(data.published !== false),
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
     ...data
@@ -72,6 +73,7 @@ export async function saveMovie(movieData, editingId = null) {
     downloadUrl: movieData.downloadUrl || "",
     sourceLabel: movieData.sourceLabel || "",
     rightsStatus: movieData.rightsStatus || "rights-cleared",
+    published: Boolean(movieData.published !== false),
     updatedAt: serverTimestamp()
   };
 

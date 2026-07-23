@@ -8,7 +8,6 @@ export default function InfoPage({ title, intro, bodyLines = [] }) {
         <nav className="nav-links">
           <Link to="/">Home</Link>
           <Link to="/movies">Movies</Link>
-          <Link to="/admin/login">Admin Login</Link>
         </nav>
       </header>
 

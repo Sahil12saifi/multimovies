@@ -1,20 +1,37 @@
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { isFavorite, toggleFavorite } from "../lib/storage";
 
 const MovieCard = memo(function MovieCard({ movie }) {
+  const [favorited, setFavorited] = useState(false);
+
+  useEffect(() => {
+    setFavorited(isFavorite(String(movie.id)));
+  }, [movie.id]);
+
+  const handleToggleFavorite = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const updated = toggleFavorite(String(movie.id));
+    setFavorited(updated.includes(String(movie.id)));
+  };
+
   return (
-    <div className="card">
+    <article className="card card-hover">
       <Link className="card-visual-link" to={`/movie/${movie.id}`}>
         <img
           src={movie.posterUrl || "https://via.placeholder.com/500x750?text=No+Image"}
           alt={movie.title}
+          loading="lazy"
+          decoding="async"
         />
       </Link>
 
       <div className="card-info">
         <div className="card-badges">
           {movie.featured ? <span className="badge">Featured</span> : null}
-          <span className="badge muted-badge">HD</span>
+          {movie.trending ? <span className="badge muted-badge">Trending</span> : null}
+          {movie.published === false ? <span className="badge muted-badge">Draft</span> : <span className="badge muted-badge">HD</span>}
         </div>
 
         <h3>{movie.title}</h3>
@@ -24,8 +41,12 @@ const MovieCard = memo(function MovieCard({ movie }) {
 
         <div className="card-actions">
           <Link className="primary-button slim" to={`/movie/${movie.id}`}>
-            Stream Now
+            Watch Now
           </Link>
+
+          <button className="secondary-button slim" type="button" onClick={handleToggleFavorite}>
+            {favorited ? "Saved" : "Watchlist"}
+          </button>
 
           {movie.downloadUrl ? (
             <a
@@ -34,14 +55,12 @@ const MovieCard = memo(function MovieCard({ movie }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Download
+              Source
             </a>
-          ) : (
-            <span className="status-banner inline-banner">Download unavailable</span>
-          )}
+          ) : null}
         </div>
       </div>
-    </div>
+    </article>
   );
 });
 

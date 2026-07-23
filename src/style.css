@@ -58,11 +58,12 @@ img {
   align-items: center;
   gap: 1rem;
   padding: 18px 40px;
-  background: rgba(0, 0, 0, 0.88);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.72));
   position: sticky;
   top: 0;
   z-index: 20;
   backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .logo {
@@ -74,8 +75,17 @@ img {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.8rem;
   flex-wrap: wrap;
+}
+
+.nav-links a,
+.nav-links button {
+  font-size: 0.95rem;
+}
+
+.nav-links a:hover {
+  color: #ffafb3;
 }
 
 .hero {
@@ -86,6 +96,16 @@ img {
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
+  position: relative;
+  isolation: isolate;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.55));
+  z-index: -1;
 }
 
 .hero-content {
@@ -155,6 +175,24 @@ img {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
+.card-hover {
+  position: relative;
+}
+
+.card-hover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: box-shadow 0.2s ease;
+}
+
+.card-hover:hover::before {
+  box-shadow: inset 0 0 0 1px rgba(229, 9, 20, 0.38);
+}
+
 .compact-grid {
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
@@ -183,6 +221,14 @@ img {
   height: 330px;
   object-fit: cover;
   display: block;
+}
+
+.card img {
+  transition: transform 0.3s ease;
+}
+
+.card:hover img {
+  transform: scale(1.02);
 }
 
 .card-visual-link {
@@ -511,6 +557,16 @@ img {
   border-top: 1px solid var(--border);
 }
 
+.page-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  color: var(--muted);
+}
+
 .footer-grid {
   display: grid;
   grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr;
@@ -641,9 +697,40 @@ img {
 
   .nav-links {
     justify-content: flex-start;
+    gap: 0.55rem;
   }
 
   .logo {
     font-size: 1.6rem;
+  }
+
+  .hero {
+    min-height: 60vh;
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+  }
+
+  .movie-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .nav-links {
+    width: 100%;
+  }
+
+  .hero-actions,
+  .card-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .primary-button,
+  .secondary-button,
+  .ghost-button,
+  .danger-button {
+    width: 100%;
+    text-align: center;
   }
 }

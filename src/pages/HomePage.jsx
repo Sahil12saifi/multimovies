@@ -54,7 +54,7 @@ function normalizeMovie(movie, fallbackCategory = "Hollywood") {
   };
 }
 
-export default function HomePage({ currentUser, onSignOut }) {
+export default function HomePage() {
   const [movies, setMovies] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -62,6 +62,7 @@ export default function HomePage({ currentUser, onSignOut }) {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [heroIndex, setHeroIndex] = useState(0);
+  const [storageTick, setStorageTick] = useState(0);
 
   const loadAllMovies = async () => {
     setLoading(true);
@@ -102,6 +103,15 @@ export default function HomePage({ currentUser, onSignOut }) {
 
   useEffect(() => {
     loadAllMovies();
+  }, []);
+
+  useEffect(() => {
+    const handleStorageChange = () => {
+      setStorageTick((current) => current + 1);
+    };
+
+    window.addEventListener("multimovies-storage", handleStorageChange);
+    return () => window.removeEventListener("multimovies-storage", handleStorageChange);
   }, []);
 
   const filteredMovies = useMemo(() => {
@@ -147,14 +157,27 @@ export default function HomePage({ currentUser, onSignOut }) {
   const featuredMovies = useMemo(() => movies.filter((movie) => movie.featured).slice(0, 6), [movies]);
   const topRatedMovies = useMemo(() => [...movies].sort((a, b) => Number(b.vote_average || 0) - Number(a.vote_average || 0)).slice(0, 6), [movies]);
   const recentlyAdded = useMemo(() => [...movies].sort((a, b) => Number(b.createdAt?.seconds || 0) - Number(a.createdAt?.seconds || 0)).slice(0, 6), [movies]);
+
+  const movieMap = useMemo(() => new Map(movies.map((movie) => [String(movie.id), movie])), [movies]);
   const continueWatching = useMemo(() => getContinueWatching().map((item) => ({
     id: item.movieId,
     title: item.title,
     progress: item.progress,
-    duration: item.duration
-  })).slice(0, 6), []);
-  const favorites = useMemo(() => getFavorites().slice(0, 6), []);
-  const watchHistory = useMemo(() => getWatchHistory().slice(0, 6), []);
+    duration: item.duration,
+    posterUrl: movieMap.get(String(item.movieId))?.posterUrl || "https://via.placeholder.com/500x750?text=Continue+Watching"
+  })).slice(0, 6), [movieMap, storageTick]);
+  const favoriteMovies = useMemo(() => {
+    const favoriteIds = getFavorites();
+    return favoriteIds.map((movieId) => movieMap.get(String(movieId))).filter(Boolean).slice(0, 6);
+  }, [movieMap, storageTick]);
+  const watchHistory = useMemo(() => {
+    const history = getWatchHistory();
+    return history.map((movie) => ({
+      ...movie,
+      id: String(movie.id),
+      posterUrl: movie.posterUrl || movieMap.get(String(movie.id))?.posterUrl || "https://via.placeholder.com/500x750?text=Recently+Viewed"
+    })).slice(0, 6);
+  }, [movieMap, storageTick]);
   const heroMovies = useMemo(() => [featuredMovie, ...trendingMovies].filter(Boolean).slice(0, 4), [featuredMovie, trendingMovies]);
 
   useEffect(() => {
@@ -182,8 +205,6 @@ export default function HomePage({ currentUser, onSignOut }) {
           <Link to="/top-rated">Top Rated</Link>
           <Link to="/categories">Categories</Link>
           <Link to="/search">Search</Link>
-          {currentUser ? <Link to="/admin">Dashboard</Link> : <Link to="/admin/login">Admin Login</Link>}
-          {currentUser ? <button className="secondary-button slim" type="button" onClick={onSignOut}>Sign Out</button> : null}
         </nav>
       </header>
 
@@ -233,16 +254,9 @@ export default function HomePage({ currentUser, onSignOut }) {
           </div>
         ) : filteredMovies.length > 0 ? (
           <>
-            {renderSection("Continue Watching", continueWatching.map((movie) => ({
-              id: movie.id,
-              title: movie.title,
-              vote_average: 0,
-              release_date: "In progress",
-              category: "Continue",
-              posterUrl: "https://via.placeholder.com/500x750?text=Continue+Watching"
-            })))}
-            {renderSection("Your Watchlist", favorites.map((movieId) => ({ id: movieId, title: `Favorite ${movieId}`, vote_average: 0, release_date: "Saved", category: "Watchlist", posterUrl: "https://via.placeholder.com/500x750?text=Watchlist" })))}
-            {renderSection("Recently Viewed", watchHistory.map((movie) => ({ ...movie, title: movie.title || "Recently watched", release_date: "History", category: "History", vote_average: 0 })))}
+            {renderSection("Continue Watching", continueWatching)}
+            {renderSection("Your Watchlist", favoriteMovies)}
+            {renderSection("Recently Viewed", watchHistory)}
             {renderSection("Featured Movies", featuredMovies)}
             {renderSection("Latest Movies", latestMovies)}
             {renderSection("Trending Movies", trendingMovies)}

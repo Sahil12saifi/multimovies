@@ -23,7 +23,7 @@ const categoryOptions = [
   "Family"
 ];
 
-export default function CatalogPage({ title, filterKey = "latest", currentUser, onSignOut }) {
+export default function CatalogPage({ title, filterKey = "latest" }) {
   const [movies, setMovies] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -122,8 +122,6 @@ export default function CatalogPage({ title, filterKey = "latest", currentUser, 
           <Link to="/trending">Trending</Link>
           <Link to="/top-rated">Top Rated</Link>
           <Link to="/categories">Categories</Link>
-          {currentUser ? <Link to="/admin">Dashboard</Link> : <Link to="/admin/login">Admin Login</Link>}
-          {currentUser ? <button className="secondary-button slim" type="button" onClick={onSignOut}>Sign Out</button> : null}
         </nav>
       </header>
 

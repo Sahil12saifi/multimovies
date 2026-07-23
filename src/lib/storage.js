@@ -19,6 +19,7 @@ export function getStoredJSON(key, fallback = []) {
 
 export function setStoredJSON(key, value) {
   window.localStorage.setItem(key, JSON.stringify(value));
+  window.dispatchEvent(new CustomEvent("multimovies-storage", { detail: key }));
 }
 
 export function getFavorites() {

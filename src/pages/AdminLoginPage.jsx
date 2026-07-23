@@ -1,25 +1,13 @@
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { auth } from "../firebase";
 
-export default function AdminLoginPage({ currentUser }) {
-  const navigate = useNavigate();
-
+export default function AdminLoginPage({ onAccessDenied }) {
   const [email, setEmail] = useState(import.meta.env.VITE_ADMIN_EMAIL || "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-
-  if (currentUser) {
-    const isAdmin =
-      (currentUser.email || "").toLowerCase() ===
-      (import.meta.env.VITE_ADMIN_EMAIL || "").toLowerCase();
-
-    if (isAdmin) {
-      return <Navigate to="/admin" replace />;
-    }
-  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,9 +16,6 @@ export default function AdminLoginPage({ currentUser }) {
     setErrorMessage("");
 
     try {
-      console.log("Admin Email:", import.meta.env.VITE_ADMIN_EMAIL);
-      console.log("Login Email:", email);
-
       const credential = await signInWithEmailAndPassword(
         auth,
         email.trim(),
@@ -47,11 +32,10 @@ export default function AdminLoginPage({ currentUser }) {
 
       if (userEmail !== adminEmail) {
         await signOut(auth);
-        setErrorMessage("This account is not authorized.");
+        setErrorMessage("Access Denied");
+        onAccessDenied?.();
         return;
       }
-
-      navigate("/admin");
     } catch (error) {
       console.error(error);
 
@@ -71,9 +55,9 @@ export default function AdminLoginPage({ currentUser }) {
         default:
           setErrorMessage(error.message);
       }
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   return (
